@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Package builds (./build-pkg.sh)
+dist-pkg/
+*.pkg.tar.zst
+*.pkg.tar.zst.sig
+*.tar.gz
+packaging/src/
+packaging/pkg/
+
+# Never commit secrets or local test data
+*.key
+*.pem
+id_ed25519*
+known_hosts*
+rclone.conf
+config.json
+config.json.broken-*
+.env
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Local tool settings
+.claude/

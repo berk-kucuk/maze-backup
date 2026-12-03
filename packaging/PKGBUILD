@@ -1,0 +1,93 @@
+# Maintainer: berkkucukk <berkkucukk@proton.me>
+#
+# LOCAL-BUILD PKGBUILD.
+# Builds maze-backup from a source tarball made out of the local working tree
+# by ../build-pkg.sh, which writes the right pkgver and drops
+# maze-backup-$pkgver.tar.gz next to this file before calling makepkg.
+
+pkgname=maze-backup
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Maze Backup — encrypted backups to USB disks, rsync.net, Nextcloud, Google Drive and SFTP — for Maze Linux"
+arch=('any')
+url="https://github.com/berk-kucuk/maze-backup"
+license=('GPL-3.0-or-later')
+
+# PyQt6 comes from maze-python, the shared Maze venv at /opt/maze/venv.
+# Everything else Maze Backup needs is a command it runs.
+depends=(
+    'maze-python'      # shared Python runtime with PyQt6
+    'restic'           # encryption, deduplication, snapshots
+    'openssh'          # rsync.net / SFTP
+    'util-linux'       # lsblk: finding USB and external disks
+    'systemd'          # user timers for scheduled backups
+)
+optdepends=(
+    'rclone: Nextcloud and Google Drive destinations'
+    'libsecret: keep passwords in the desktop keyring (secret-tool)'
+    'udisks2: mount a backup disk automatically when it is plugged in'
+    'libnotify: desktop notifications (notify-send)'
+    'fuse3: open a backup as a folder, decrypted on this computer'
+)
+
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/maze-backup-${pkgver}"
+
+    install -dm755 "$pkgdir/opt/maze-backup"
+    cp -r maze_backup main.py "$pkgdir/opt/maze-backup/"
+    find "$pkgdir/opt/maze-backup" -name '__pycache__' -prune -exec rm -rf {} +
+    chmod 755 "$pkgdir/opt/maze-backup/main.py"
+
+    install -dm755 "$pkgdir/usr/bin"
+    install -m755 /dev/stdin "$pkgdir/usr/bin/maze-backup" << 'LAUNCHER'
+#!/usr/bin/env bash
+exec /opt/maze/venv/bin/python3 /opt/maze-backup/main.py "$@"
+LAUNCHER
+
+    install -dm755 "$pkgdir/usr/share/applications"
+    install -m644 /dev/stdin "$pkgdir/usr/share/applications/maze-backup.desktop" << 'DESKTOP'
+[Desktop Entry]
+Version=1.1
+Type=Application
+Name=Maze Backup
+GenericName=Encrypted Backup
+GenericName[tr]=Şifreli Yedekleme
+Comment=Encrypted backups to USB disks, rsync.net, Nextcloud and Google Drive
+Comment[tr]=USB disklere, rsync.net'e, Nextcloud'a ve Google Drive'a şifreli yedekleme
+Exec=/usr/bin/maze-backup
+Icon=maze-backup
+Terminal=false
+Categories=Utility;Archiving;System;
+Keywords=backup;restore;encryption;restic;rsync;nextcloud;drive;usb;yedek;şifreleme;
+StartupNotify=true
+StartupWMClass=maze-backup
+DESKTOP
+
+    # Start hidden in the tray at login: needed for "back up when the disk is
+    # plugged in". Scheduled backups run from systemd timers either way.
+    install -dm755 "$pkgdir/etc/xdg/autostart"
+    install -m644 /dev/stdin "$pkgdir/etc/xdg/autostart/maze-backup.desktop" << 'AUTOSTART'
+[Desktop Entry]
+Version=1.1
+Type=Application
+Name=Maze Backup
+Comment=Start Maze Backup in the system tray
+Exec=/usr/bin/maze-backup --background
+Icon=maze-backup
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+AUTOSTART
+
+    for size in 16 22 24 32 48 64 128 256 512; do
+        install -Dm644 "maze_backup/gui/logo/maze-backup-${size}.png" \
+            "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/maze-backup.png"
+    done
+    install -Dm644 maze_backup/gui/logo/maze-backup.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/maze-backup.svg"
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
