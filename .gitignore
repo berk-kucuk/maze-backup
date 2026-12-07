@@ -36,4 +36,6 @@ config.json.broken-*
 .DS_Store
 
 # Local tool settings
-.claude/
+
+# --- Build artifacts, caches and local files ---
+*.log
